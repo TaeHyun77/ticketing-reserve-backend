@@ -37,6 +37,8 @@ class ReserveService(
     // 1단계: 좌석 홀드 ( 결제창 이동 시점 ) 크레딧 차감 없음, 회원 락 없음
     @Transactional
     fun hold(request: HoldRequest, username: String): HoldResponse {
+        performanceScheduleService.getPerformanceSchedule(request.performanceScheduleId).performance.validateOpen()
+
         val member = memberService.getMemberByUsername(username)
         val heldUntil = LocalDateTime.now().plusMinutes(HOLD_TTL_MINUTES)
 

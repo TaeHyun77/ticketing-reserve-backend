@@ -62,6 +62,8 @@ class SecurityConfig(
 
                     // 인증/토큰
                     .requestMatchers("/reserve/login", "/reserve/logout", "/reserve/reToken").permitAll()
+                    // 대기열 서버가 조회하는 예매 오픈 시각
+                    .requestMatchers(HttpMethod.GET, "/reserve/performance/get/open-times").permitAll()
 
                     // 회원가입, 유효성 검사
                     .requestMatchers(HttpMethod.POST, "/reserve/member/create").permitAll()
