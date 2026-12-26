@@ -31,6 +31,11 @@ enum class ErrorCode (
 
     EXPIRED_TOKEN("EXPIRED_TOKEN", "만료된 토큰입니다."),
 
+    // QUEUE TOKEN
+    INVALID_QUEUE_TOKEN("INVALID_QUEUE_TOKEN", "대기열을 통과한 뒤 이용할 수 있습니다."),
+
+    EXPIRED_QUEUE_TOKEN("EXPIRED_QUEUE_TOKEN", "입장 시간이 지났습니다. 다시 예매해주세요."),
+
     // RESERVE
     SEAT_ALREADY_RESERVED("SEAT_ALREADY_RESERVED", "이미 예약된 좌석입니다."),
 

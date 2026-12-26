@@ -2,6 +2,8 @@ package com.example.reserve.reserve
 
 import com.example.reserve.config.Loggable
 import com.example.reserve.jwt.CustomUserDetails
+import com.example.reserve.queue.QueueTokenValidator
+import com.example.reserve.queue.QueueTokenValidator.Companion.QUEUE_TOKEN_HEADER
 import com.example.reserve.reserve.dto.HoldRequest
 import com.example.reserve.reserve.dto.HoldResponse
 import com.example.reserve.reserve.dto.ReserveRequest
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
@@ -24,16 +27,19 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class ReserveController(
     private val reserveApplicationService: ReserveApplicationService,
-    private val reserveService: ReserveService
+    private val reserveService: ReserveService,
+    private val queueTokenValidator: QueueTokenValidator
 ): Loggable {
 
     // 1단계: 좌석 홀드 ( 결제창 이동 )
     @PostMapping("/hold")
     fun hold(
         @RequestBody holdRequest: HoldRequest,
+        @RequestHeader(QUEUE_TOKEN_HEADER, required = false) queueToken: String?,
         @AuthenticationPrincipal userDetails: CustomUserDetails
     ): HoldResponse {
         holdRequest.validate()
+        queueTokenValidator.validate(queueToken, userDetails.username, holdRequest.performanceScheduleId)
         return reserveService.hold(holdRequest, userDetails.username)
     }
 

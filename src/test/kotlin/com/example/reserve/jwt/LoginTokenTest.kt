@@ -28,6 +28,7 @@ import java.util.Base64
     properties = [
         "management.health.mail.enabled=false",
         "email.outbox.scheduler.enabled=false",
+        "queue.token.secret=${IntegrationTestSupport.QUEUE_TOKEN_SECRET}",
     ],
 )
 class LoginTokenTest : IntegrationTestSupport() {

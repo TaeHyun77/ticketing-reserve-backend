@@ -44,10 +44,14 @@ import java.util.Properties
     "management.health.mail.enabled=false",
     // 아웃박스 스케줄러를 꺼 결정론 확보 — 테스트는 claim/send/complete 를 직접 구동한다.
     "email.outbox.scheduler.enabled=false",
+    "queue.token.secret=${IntegrationTestSupport.QUEUE_TOKEN_SECRET}",
 ])
 abstract class IntegrationTestSupport {
 
     companion object {
+        // 테스트에서 대기열 서버 대신 입장 토큰에 서명할 때도 쓴다
+        const val QUEUE_TOKEN_SECRET = "test-queue-token-secret-at-least-32-bytes"
+
         @JvmStatic
         @ServiceConnection
         val mysql: MySQLContainer<*> = MySQLContainer(DockerImageName.parse("mysql:8.0")).apply { start() }

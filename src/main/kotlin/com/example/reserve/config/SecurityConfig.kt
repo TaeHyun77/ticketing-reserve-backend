@@ -67,10 +67,9 @@ class SecurityConfig(
                     .requestMatchers(HttpMethod.POST, "/reserve/member/create").permitAll()
                     .requestMatchers(HttpMethod.GET, "/reserve/member/check/validation/**").permitAll()
 
-                    // 공연/좌석 조회 (읽기만 공개)
+                    // 공연 조회 (읽기만 공개). 좌석 조회는 입장 토큰의 사용자와 비교해야 하므로 로그인이 필요하다
                     .requestMatchers(HttpMethod.GET, "/reserve/venue/get/list").permitAll()
                     .requestMatchers(HttpMethod.GET, "/reserve/performanceSchedule/get/list/**").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/reserve/seat/get/list/**").permitAll()
 
                     // 테스트 데이터 초기화
                     .requestMatchers(HttpMethod.POST, "/reserve/init", "/reserve/init/**", "/reserve/init/admin/**").permitAll()
