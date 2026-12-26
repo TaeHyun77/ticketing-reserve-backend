@@ -30,6 +30,14 @@ class ReserveConcurrencyTest : IntegrationTestSupport() {
         performanceScheduleId = scheduleId,
     )
 
+    // 홀드 후 확정까지 마치고 예약번호를 반환
+    private fun holdAndConfirm(scheduleId: Long, seat: String, username: String): String {
+        val request = confirmReq(scheduleId, listOf(seat))
+        reserveService.hold(holdReq(scheduleId, listOf(seat)), username)
+        reserveService.confirm(request, username)
+        return request.reservationNumber
+    }
+
     @Test
     @DisplayName("같은 좌석 10명 동시 hold+confirm - 정확히 1건만 성공 (조건부 UPDATE)")
     fun `같은 좌석 동시 예약`() {
@@ -99,6 +107,45 @@ class ReserveConcurrencyTest : IntegrationTestSupport() {
         // 환불은 정확히 1회 (이중 환불이면 310_000이 됨)
         assertThat(creditOf("alice")).isEqualTo(300_000)
         assertThat(isSeatReserved(scheduleId, "A1")).isFalse()
+    }
+
+    @Test
+    @DisplayName("같은 회원의 서로 다른 예약 5건 동시 취소 - 환불 5건이 모두 반영 (회원 비관적 락)")
+    fun `서로 다른 예약 동시 취소`() {
+        val n = 5
+        saveMember("alice", credit = 300_000)
+        val seats = (1..n).map { "A$it" }
+        val scheduleId = saveScheduleWithSeats(price = 10_000, seatNumbers = seats)
+        val reservationNumbers = seats.map { holdAndConfirm(scheduleId, it, "alice") }
+        assertThat(creditOf("alice")).isEqualTo(250_000)
+
+        val errors = runConcurrently(n) { i -> reserveService.cancelReserve(reservationNumbers[i], "alice") }
+
+        assertThat(errors.filterNotNull()).isEmpty()
+        // 락 전에 읽은 낡은 잔액으로 덮어쓰면 환불 일부가 사라져 300_000보다 작아짐
+        assertThat(creditOf("alice")).isEqualTo(300_000)
+    }
+
+    @Test
+    @DisplayName("같은 회원의 취소 1건과 확정 5건 동시 실행 - 환불과 차감이 모두 반영 (회원 비관적 락)")
+    fun `취소와 확정 동시 실행`() {
+        val n = 5
+        saveMember("alice", credit = 300_000)
+        val newSeats = (1..n).map { "B$it" }
+        val scheduleId = saveScheduleWithSeats(price = 10_000, seatNumbers = listOf("A1") + newSeats)
+        val reservationNumber = holdAndConfirm(scheduleId, "A1", "alice")
+        reserveService.hold(holdReq(scheduleId, newSeats), "alice")
+        assertThat(creditOf("alice")).isEqualTo(290_000)
+
+        // 0번은 A1 취소, 나머지는 서로 다른 좌석 확정
+        val errors = runConcurrently(n + 1) { i ->
+            if (i == 0) reserveService.cancelReserve(reservationNumber, "alice")
+            else reserveService.confirm(confirmReq(scheduleId, listOf(newSeats[i - 1])), "alice")
+        }
+
+        assertThat(errors.filterNotNull()).isEmpty()
+        // 290_000 + 환불 10_000 - 차감 50_000. 취소가 낡은 잔액으로 덮어쓰면 차감이 사라져 더 커짐
+        assertThat(creditOf("alice")).isEqualTo(250_000)
     }
 
     @Test
