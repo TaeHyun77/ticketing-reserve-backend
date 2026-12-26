@@ -114,29 +114,33 @@ class ReserveService(
     // 예약 취소
     @Transactional
     fun cancelReserve(reserveNumber: String, username: String) {
-        // 1. 예약 정보 조회 + 비관적 락 ( 동시 취소 직렬화 → 이중 환불 방지 )
+        // 1. 회원 비관적 락 ( credit/reward 동시성 방지 )
+        // 반드시 가장 먼저 잡는다. 예약을 먼저 조회하면 본인 검증에서 회원이 락 없이 읽히고,
+        // 이후의 락 조회도 이미 관리 중인 그 엔티티를 돌려주어 다른 트랜잭션의 잔액 변경을 덮어쓴다
+        val member = memberService.getMemberByUsernameWithLock(username)
+
+        // 2. 예약 정보 조회 + 비관적 락 ( 동시 취소 직렬화 → 이중 환불 방지 )
         val reserve = reserveRepository.findByReservationNumberWithLock(reserveNumber)
             ?: throw ReserveException(HttpStatus.NOT_FOUND, ErrorCode.NOT_EXIST_RESERVE_INFO)
 
-        // 2. 본인 검증 ( 예약자 == 요청자 )
+        // 3. 본인 검증 ( 예약자 == 요청자 )
         if (reserve.member.username != username) {
             throw ReserveException(HttpStatus.FORBIDDEN, ErrorCode.UNAUTHORIZED_ACCESS)
         }
 
-        // 3. 취소 가능 시점 검증 ( 공연 시작 이후 차단, 환불/멤버 락 전에 빠른 실패 )
+        // 4. 취소 가능 시점 검증 ( 공연 시작 이후 차단, 환불 전에 빠른 실패 )
         val performanceSchedule = performanceScheduleService.getPerformanceSchedule(reserve.performanceScheduleId)
         performanceSchedule.validateCancellable()
 
-        // 4. 예약자(소유자) 비관적 락 후 크레딧 및 리워드 환불
-        val member = memberService.getMemberByUsernameWithLock(reserve.member.username)
+        // 5. 크레딧 및 리워드 환불
         member.increaseCreditAndReward(reserve.finalAmount, reserve.rewardDiscountAmount)
 
-        // 5. 예약 취소 + 좌석 상태 변경 ( 이미 취소면 ALREADY_CANCELLED, 락 덕분에 원자적 )
+        // 6. 예약 취소 + 좌석 상태 변경 ( 이미 취소면 ALREADY_CANCELLED, 락 덕분에 원자적 )
         val seatNumbers = reserve.seatList.map { it.seatNumber }
         reserve.cancel()
         seatService.releaseSeats(reserve.seatList)
 
-        // 6. 취소 확인 이메일 — 발송 의도를 같은 커밋으로 아웃박스에 적재
+        // 7. 취소 확인 이메일 — 발송 의도를 같은 커밋으로 아웃박스에 적재
         emailOutboxService.enqueue(
             ReservationEmailData.from(reserve, member, performanceSchedule, seatNumbers)
         )
