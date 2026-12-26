@@ -1,7 +1,8 @@
 package com.example.reserve.jwt
 
+import com.example.reserve.config.Loggable
 import com.example.reserve.refresh.RefreshRepository
-import io.jsonwebtoken.ExpiredJwtException
+import io.jsonwebtoken.JwtException
 import jakarta.servlet.FilterChain
 import jakarta.servlet.ServletException
 import jakarta.servlet.ServletRequest
@@ -15,7 +16,7 @@ import java.io.IOException
 class CustomLogoutFilter(
     private val jwtUtil: JwtUtil,
     private val refreshRepository: RefreshRepository
-) : GenericFilterBean() {
+) : GenericFilterBean(), Loggable {
 
     @Throws(IOException::class, ServletException::class)
     override fun doFilter(request: ServletRequest, response: ServletResponse, chain: FilterChain) {
@@ -44,8 +45,12 @@ class CustomLogoutFilter(
         }
 
         try {
-            jwtUtil.isExpired(refresh)
-        } catch (e: ExpiredJwtException) {
+            if (jwtUtil.isExpired(refresh)) {
+                response.status = HttpServletResponse.SC_BAD_REQUEST
+                return
+            }
+        } catch (e: JwtException) {
+            log.warn { "로그아웃 거절 - 서명이나 형식이 잘못된 refresh 토큰: ${e.javaClass.simpleName}" }
             response.status = HttpServletResponse.SC_BAD_REQUEST
             return
         }
@@ -56,14 +61,15 @@ class CustomLogoutFilter(
             return
         }
 
-        val isExist = refreshRepository.existsByRefresh(refresh)
-        if (!isExist) {
+        val savedTokens = refreshRepository.findByRefresh(refresh)
+        if (savedTokens.isEmpty()) {
             response.status = HttpServletResponse.SC_BAD_REQUEST
             return
         }
 
         // 로그아웃 처리
-        refreshRepository.deleteByRefresh(refresh)
+        // 엔티티를 하나씩 지우면 동시에 들어온 로그아웃 중 늦은 쪽에서 예외가 나므로 삭제 쿼리 한 번으로 지운다
+        refreshRepository.deleteAllInBatch(savedTokens)
 
         //  refresh 쿠기 무효화
         val cookie = Cookie("refresh", null).apply {

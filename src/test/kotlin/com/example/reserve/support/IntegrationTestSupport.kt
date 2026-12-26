@@ -90,10 +90,11 @@ abstract class IntegrationTestSupport {
         username: String,
         credit: Long = 300_000,
         reward: Long = 0,
+        password: String = "encoded-password",
     ): Member = memberRepository.save(
         Member(
             username = username,
-            password = "encoded-password",
+            password = password,
             name = "테스터-$username",
             role = Role.MEMBER,
             email = "$username@test.com",
