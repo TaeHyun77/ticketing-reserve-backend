@@ -260,4 +260,27 @@ class ReserveServiceTest : IntegrationTestSupport() {
         assertThat(reserveRepository.findByMemberUsernameAndStatus("alice", ReserveStatus.RESERVED)).hasSize(1)
         assertThat(creditOf("alice")).isEqualTo(290_000)
     }
+
+    @Test
+    @DisplayName("멱등성 - 좌석이 많아 응답이 255자를 넘어도 확정되고, 같은 키로 재요청 시 동일 응답 반환")
+    fun `좌석이 많은 예약의 멱등성 키 재요청`() {
+        val seats = (1..10).map { "J15-${100 + it}" }
+        saveMember("alice", credit = 300_000)
+        val scheduleId = saveScheduleWithSeats(price = 10_000, seatNumbers = seats)
+        reserveService.hold(holdReq(scheduleId, seats), "alice")
+        val req = confirmReq(scheduleId, seats)
+        val key = "idem-key-many-seats"
+
+        val first = reserveApplicationService.confirmSeat(req, "alice", key)
+        val second = reserveApplicationService.confirmSeat(req, "alice", key)
+
+        assertThat(first.statusCode.value()).isEqualTo(200)
+        assertThat(first.body).hasSizeGreaterThan(255) // 기본 컬럼 길이로는 저장할 수 없는 응답
+        assertThat(second.statusCode.value()).isEqualTo(200)
+        assertThat(second.body).isEqualTo(first.body)
+
+        // 모든 좌석이 확정되고, 크레딧은 한 번만 차감
+        assertThat(seats).allMatch { isSeatReserved(scheduleId, it) }
+        assertThat(creditOf("alice")).isEqualTo(200_000)
+    }
 }

@@ -34,6 +34,8 @@ class Idempotency(
     var statusCode: Int? = null,
 
     // 응답 값, JSON ( 완료 시 채워짐 )
+    // 좌석이 많을수록 길어지므로 기본 길이(255자) 대신 TEXT로 저장한다
+    @Column(columnDefinition = "TEXT")
     var responseBody: String? = null,
 
     // 유효 기간 ( 10분으로 설정 )
