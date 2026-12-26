@@ -5,7 +5,8 @@ import org.springframework.http.HttpStatus
 class ReserveException(
     val status: HttpStatus,
     val errorCode: ErrorCode,
-    val details: String? = null
+    val details: String? = null,
+    cause: Throwable? = null
 
-): RuntimeException() {
+): RuntimeException(cause) {
 }

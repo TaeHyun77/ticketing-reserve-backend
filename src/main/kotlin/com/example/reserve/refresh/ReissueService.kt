@@ -1,16 +1,14 @@
 package com.example.reserve.refresh
 
-import com.example.reserve.util.createCookie
 import com.example.reserve.jwt.JwtUtil
 import com.example.reserve.reserveException.ErrorCode
 import com.example.reserve.reserveException.ReserveException
-import io.jsonwebtoken.ExpiredJwtException
+import io.jsonwebtoken.JwtException
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 
 @Service
 class ReissueService(
@@ -18,22 +16,27 @@ class ReissueService(
     private val refreshRepository: RefreshRepository
 ) {
 
-    @Transactional
+    // refresh 토큰은 교체하지 않고 access 토큰만 새로 발급한다
+    // 프론트는 만료된 요청마다 재발급을 따로 호출하므로, 교체하면 동시에 호출한 것 중 하나만 성공하고 나머지는 로그아웃된다
     fun reToken(request: HttpServletRequest, response: HttpServletResponse): ResponseEntity<Any> {
         val refreshToken = extractRefreshToken(request)
 
-        if (jwtUtil.isExpired(refreshToken)) {
-            throw ReserveException(HttpStatus.BAD_REQUEST, ErrorCode.EXPIRED_TOKEN)
+        try {
+            if (jwtUtil.isExpired(refreshToken)) {
+                throw ReserveException(HttpStatus.UNAUTHORIZED, ErrorCode.EXPIRED_TOKEN)
+            }
+        } catch (e: JwtException) {
+            throw ReserveException(HttpStatus.UNAUTHORIZED, ErrorCode.INVALID_TOKEN, cause = e)
         }
 
         val category = jwtUtil.getCategory(refreshToken)
         if (category != "refresh") {
-            throw ReserveException(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_TOKEN)
+            throw ReserveException(HttpStatus.UNAUTHORIZED, ErrorCode.INVALID_TOKEN)
         }
 
         val isExist = refreshRepository.existsByRefresh(refreshToken)
         if (!isExist) {
-            throw ReserveException(HttpStatus.BAD_REQUEST, ErrorCode.NOT_EXIST_REFRESH_TOKEN)
+            throw ReserveException(HttpStatus.UNAUTHORIZED, ErrorCode.NOT_EXIST_REFRESH_TOKEN)
         }
 
         val username = jwtUtil.getUsername(refreshToken)
@@ -41,29 +44,9 @@ class ReissueService(
         val name = jwtUtil.getName(refreshToken)
         val email = jwtUtil.getEmail(refreshToken)
 
-        val newAccess = jwtUtil.createToken(
-            username = username,
-            name = name,
-            email = email,
-            role = role.name,
-            category = "access",
-            expired = 600_000L,
-        )
-
-        val newRefresh = jwtUtil.createToken(
-            username = username,
-            name = name,
-            email = email,
-            role = role.name,
-            category = "refresh",
-            expired = 86_400_000L,
-        )
-
-        refreshRepository.deleteByRefresh(refreshToken)
-        createRefresh(username, newRefresh, 86_400_000L)
+        val newAccess = jwtUtil.createAccessToken(username, name, email, role.name)
 
         response.setHeader("access", newAccess)
-        response.addCookie(createCookie("refresh", newRefresh))
 
         return ResponseEntity.ok()
             .build()
@@ -73,12 +56,5 @@ class ReissueService(
         request.cookies
             ?.firstOrNull { it.name == "refresh" }
             ?.value
-            ?: throw ReserveException(HttpStatus.BAD_REQUEST, ErrorCode.NOT_EXIST_REFRESH_TOKEN)
-
-    @Transactional
-    fun createRefresh(username: String, refresh: String, expired: Long) {
-        val refresh = Refresh(username = username, refresh = refresh, expiration = expired)
-
-        refreshRepository.save(refresh)
-    }
+            ?: throw ReserveException(HttpStatus.UNAUTHORIZED, ErrorCode.NOT_EXIST_REFRESH_TOKEN)
 }
