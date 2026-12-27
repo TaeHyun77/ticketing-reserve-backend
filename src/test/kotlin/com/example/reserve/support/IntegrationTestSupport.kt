@@ -116,10 +116,11 @@ abstract class IntegrationTestSupport {
         seatNumbers: List<String> = listOf("A1"),
         zone: String = "A",
         startTime: LocalDateTime = LocalDateTime.now().plusDays(7),
+        openAt: LocalDateTime? = null,
     ): Long {
         val venue = venueRepository.save(Venue(name = "테스트 공연장", location = "서울"))
         val performance = performanceRepository.save(
-            Performance(type = "콘서트", title = "테스트 공연", duration = 120, price = price)
+            Performance(type = "콘서트", title = "테스트 공연", duration = 120, price = price, openAt = openAt)
         )
         val schedule = performanceScheduleRepository.save(
             PerformanceSchedule(

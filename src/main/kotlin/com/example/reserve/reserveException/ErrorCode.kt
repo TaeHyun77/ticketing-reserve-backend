@@ -55,6 +55,8 @@ enum class ErrorCode (
 
     CANCEL_NOT_ALLOWED_AFTER_START("CANCEL_NOT_ALLOWED_AFTER_START", "공연 시작 이후에는 취소할 수 없습니다."),
 
+    RESERVATION_NOT_OPEN("RESERVATION_NOT_OPEN", "아직 예매가 시작되지 않았습니다."),
+
 
     // JOIN
     INVALID_USERNAME("INVALID_USERNAME", "유효하지 않은 username 값 입니다."),

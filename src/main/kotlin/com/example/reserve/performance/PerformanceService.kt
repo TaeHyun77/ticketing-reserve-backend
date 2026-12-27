@@ -1,5 +1,6 @@
 package com.example.reserve.performance
 
+import com.example.reserve.performance.dto.PerformanceOpenTimeResponse
 import com.example.reserve.performance.dto.PerformanceRequest
 import com.example.reserve.performance.dto.PerformanceResponse
 import com.example.reserve.performance.repository.PerformanceRepository
@@ -15,5 +16,10 @@ class PerformanceService(
     @Transactional
     fun createPerformance(performanceRequest: PerformanceRequest) {
         performanceRepository.save(performanceRequest.toEntity())
+    }
+
+    // 공연별 예매 오픈 시각 반환
+    fun getOpenTimes(): List<PerformanceOpenTimeResponse> {
+        return performanceRepository.findAll().map(PerformanceOpenTimeResponse::from)
     }
 }

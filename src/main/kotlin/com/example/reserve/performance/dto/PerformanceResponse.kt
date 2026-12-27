@@ -2,6 +2,7 @@ package com.example.reserve.performance.dto
 
 import com.example.reserve.performance.Performance
 import com.example.reserve.performanceSchedule.dto.PerformanceScheduleListResponse
+import java.time.LocalDateTime
 
 
 data class PerformanceResponse(
@@ -15,6 +16,8 @@ data class PerformanceResponse(
 
     val price: Long,
 
+    val openAt: LocalDateTime?,
+
     val performanceScheduleList: List<PerformanceScheduleListResponse> = emptyList()
 ) {
     companion object {
@@ -25,6 +28,7 @@ data class PerformanceResponse(
                 title = performance.title,
                 duration = performance.duration,
                 price = performance.price,
+                openAt = performance.openAt,
                 performanceScheduleList = performance.performanceScheduleList.map { ps ->
                     PerformanceScheduleListResponse(
                         venueId = ps.venue.id!!,
